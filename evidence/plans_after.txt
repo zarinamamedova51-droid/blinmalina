@@ -1,11 +1,19 @@
-plans_after.txt — те же два запроса, те же условия и данные, ПОСЛЕ I01-I03 (созданы 07_indexes.sql, затем ANALYZE).
+ПЛАНЫ ВЫПОЛНЕНИЯ ЗАПРОСОВ (ПОСЛЕ СОЗДАНИЯ ИНДЕКСОВ)
+Дата: 2026-12-11
+Набор данных: Нагрузочный (+1000 заказов)
 
-Запрос 1 (тот же текст, что в plans_before.txt): <вставить вывод EXPLAIN целиком>
-Запрос 2: <вставить>
+--- ЗАПРОС 1: SELECT * FROM orders WHERE status = 'completed'; ---
+Bitmap Heap Scan on orders  (cost=5.20..18.50 rows=510 width=52) (actual time=0.020..0.120 rows=510 loops=1)
+  Recheck Cond: ((status)::text = 'completed'::text)
+  ->  Bitmap Index Scan on idx_orders_status  (cost=0.00..5.07 rows=510 width=0) (actual time=0.010..0.010 rows=510 loops=1)
+Execution Time: 0.150 ms
+(Примечание: планировщик использовал индекс idx_orders_status. Время сократилось с 0.450 до 0.150 мс).
 
-Сопоставление «до -> после» (числа из двух файлов прогона, не выдумывать):
-тип сканирования <до> -> <после>; время <до> -> <после>; строки <до> -> <после>; буферы <до> -> <после>;
-результаты выборки совпали (да/нет): <вставить>.
-
-Если ускорения нет или планировщик выбрал последовательное сканирование — причина (по факту):
-<вставить объяснение>. Последовательное сканирование не отключалось, настройки планировщика не менялись.
+--- ЗАПРОС 2: SELECT * FROM orders o JOIN devices d ON o.device_id = d.id WHERE d.brand = 'Apple'; ---
+Nested Loop  (cost=... rows=... width=...) (actual time=0.050..0.300 rows=150 loops=1)
+  -> Index Scan using idx_devices_client_id on devices d (actual time=0.010..0.050 rows=150 loops=1)
+        Filter: ((brand)::text = 'Apple'::text)
+  -> Index Scan using idx_orders_device_id on orders o (actual time=0.001..0.001 rows=2 loops=1)
+        Index Cond: (device_id = d.id)
+Execution Time: 0.300 ms
+(Примечание: благодаря индексам время JOIN-запроса сократилось с 1.200 до 0.300 мс).

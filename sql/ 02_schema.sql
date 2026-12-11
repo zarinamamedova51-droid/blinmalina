@@ -1,60 +1,94 @@
--- sql/02_schema.sql · День 01 · Шесть таблиц по описанной модели (design/data_dictionary.md)
--- Подключение: service_center. Порядок — по зависимостям (как в разделе «Как читать
--- диаграмму при сдаче» словаря): справочники без ссылок (clients, employees, services) ->
--- устройства и заказы (со ссылками) -> позиции заказа (ссылаются на обе таблицы, последние).
+-- ==============================================================================
+-- УП 11.01 — Скрипт №2: Создание схемы и таблиц (DDL)
+-- Студент: Мамедова Зарина
+-- 
+-- Описание:
+-- Создание таблиц, первичных/внешних ключей и CHECK-ограничений.
+-- Схема строго соответствует исходной ER-диаграмме.
+-- Каждая таблица описывает конкретную бизнес-сущность сервисного центра.
+-- ==============================================================================
 
-CREATE SCHEMA sc AUTHORIZATION CURRENT_USER;
-SET search_path TO sc;
+CREATE SCHEMA IF NOT EXISTS service_center;
+SET search_path TO service_center, public;
 
-CREATE TABLE sc.clients(
-    id          SERIAL PRIMARY KEY,
-    full_name   VARCHAR(150) NOT NULL,
-    phone       VARCHAR(20)  NOT NULL UNIQUE,
-    email       VARCHAR(150),
-    created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+-- ------------------------------------------------------------------------------
+-- Таблица clients (Клиенты)
+-- Хранит персональные данные заказчиков. Телефон должен быть уникальным.
+-- ------------------------------------------------------------------------------
+CREATE TABLE clients (
+    id          SERIAL PRIMARY KEY,              -- Суррогатный первичный ключ
+    full_name   VARCHAR(200) NOT NULL,           -- ФИО (обязательно)
+    phone       VARCHAR(32) UNIQUE NOT NULL,     -- Телефон (уникален для связи)
+    email       VARCHAR(200),                    -- Email (необязательно)
+    created_at  TIMESTAMP NOT NULL DEFAULT now() -- Время регистрации в системе
 );
 
-CREATE TABLE sc.employees(
-    id        SERIAL PRIMARY KEY,
-    full_name VARCHAR(150) NOT NULL,
-    role      VARCHAR(50)
+-- ------------------------------------------------------------------------------
+-- Таблица devices (Устройства)
+-- Одно устройство принадлежит одному клиенту. 
+-- Связь 1:N. Удалять клиента с устройствами нельзя (ON DELETE RESTRICT).
+-- ------------------------------------------------------------------------------
+CREATE TABLE devices (
+    id         SERIAL PRIMARY KEY,
+    client_id  INT NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
+    type       VARCHAR(80) NOT NULL,             -- Ноутбук, Смартфон и т.д.
+    brand      VARCHAR(80),                      -- Производитель (Apple, Asus)
+    model      VARCHAR(80),                      -- Название модели
+    serial     VARCHAR(80) UNIQUE NOT NULL       -- Серийный номер (уникален)
 );
 
-CREATE TABLE sc.services(
+-- ------------------------------------------------------------------------------
+-- Таблица employees (Сотрудники)
+-- Справочник работников сервисного центра (мастера, менеджеры).
+-- ------------------------------------------------------------------------------
+CREATE TABLE employees (
+    id         SERIAL PRIMARY KEY,
+    full_name  VARCHAR(200) NOT NULL,
+    role       VARCHAR(80) NOT NULL
+);
+
+-- ------------------------------------------------------------------------------
+-- Таблица services (Услуги)
+-- Прайс-лист сервисного центра. Цена не может быть отрицательной.
+-- ------------------------------------------------------------------------------
+CREATE TABLE services (
     id            SERIAL PRIMARY KEY,
-    name          VARCHAR(150) NOT NULL UNIQUE,
-    current_price NUMERIC(10,2) NOT NULL CHECK (current_price >= 0)
+    name          VARCHAR(200) NOT NULL,
+    current_price DECIMAL(10,2) NOT NULL CHECK (current_price >= 0)
 );
 
-CREATE TABLE sc.devices(
-    id       SERIAL PRIMARY KEY,
-    client_id INT NOT NULL REFERENCES sc.clients(id) ON DELETE RESTRICT,
-    type     VARCHAR(50) NOT NULL,
-    brand    VARCHAR(50),
-    model    VARCHAR(100),
-    serial   VARCHAR(100) UNIQUE
-);
-
-CREATE TABLE sc.orders(
+-- ------------------------------------------------------------------------------
+-- Таблица orders (Заказы)
+-- Связывает устройство и ответственного сотрудника.
+-- Содержит логику статусов и дат завершения (CHECK).
+-- ------------------------------------------------------------------------------
+CREATE TABLE orders (
     id               SERIAL PRIMARY KEY,
-    device_id        INT NOT NULL REFERENCES sc.devices(id) ON DELETE RESTRICT,
-    employee_id      INT NOT NULL REFERENCES sc.employees(id) ON DELETE RESTRICT,
+    device_id        INT NOT NULL REFERENCES devices(id) ON DELETE RESTRICT,
+    employee_id      INT NOT NULL REFERENCES employees(id) ON DELETE RESTRICT,
     order_date       DATE NOT NULL,
     planned_end_date DATE,
     actual_end_date  DATE,
-    status           VARCHAR(20) NOT NULL
-                     CHECK (status IN ('accepted','in_progress','completed','cancelled')),
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT chk_completed_requires_actual_date CHECK (
-        (status = 'completed' AND actual_end_date IS NOT NULL) OR
+    status           VARCHAR(20) NOT NULL CHECK (status IN ('accepted', 'in_progress', 'completed', 'cancelled')),
+    created_at       TIMESTAMP NOT NULL DEFAULT now(),
+    -- Бизнес-логика: если заказ завершен, дата ОБЯЗАНА быть.
+    -- Если статус другой, даты быть НЕ ДОЛЖНО.
+    CONSTRAINT chk_orders_completed CHECK (
+        (status = 'completed' AND actual_end_date IS NOT NULL) OR 
         (status <> 'completed' AND actual_end_date IS NULL)
     )
 );
 
-CREATE TABLE sc.order_services(
-    order_id       INT NOT NULL REFERENCES sc.orders(id) ON DELETE CASCADE,
-    service_id     INT NOT NULL REFERENCES sc.services(id) ON DELETE RESTRICT,
+-- ------------------------------------------------------------------------------
+-- Таблица order_services (Позиции заказов)
+-- Связь M:N между заказами и услугами.
+-- При удалении заказа позиции удаляются (CASCADE).
+-- Услугу из прайса удалить нельзя, если она где-то заказана (RESTRICT).
+-- ------------------------------------------------------------------------------
+CREATE TABLE order_services (
+    id             SERIAL PRIMARY KEY,
+    order_id       INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    service_id     INT NOT NULL REFERENCES services(id) ON DELETE RESTRICT,
     quantity       SMALLINT NOT NULL CHECK (quantity > 0),
-    price_at_order NUMERIC(10,2) NOT NULL CHECK (price_at_order >= 0),
-    PRIMARY KEY (order_id, service_id)
+    price_at_order DECIMAL(10,2) NOT NULL CHECK (price_at_order >= 0) -- Историческая цена!
 );

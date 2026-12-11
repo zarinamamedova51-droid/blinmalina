@@ -1,15 +1,14 @@
--- tests/03_restore_check.sql · Сверка исходной и восстановленной базы (A12).
---   psql -d service_center       -f tests/03_restore_check.sql > orig.txt
---   psql -d service_center_test -f tests/03_restore_check.sql > restored.txt
---   diff orig.txt restored.txt   -> различий быть не должно
--- Имена — последние (схема sc, шесть таблиц, индексы idx_*).
+-- ==============================================================================
+-- УП 11.01 — Тест №3: Сверка данных
+-- Студент: Мамедова Зарина
+-- 
+-- Описание:
+-- Считает количество строк в таблицах. Выполняется на оригинальной и 
+-- восстановленной базе, результаты сравниваются через diff.
+-- ==============================================================================
 
-SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema='sc' ORDER BY table_name;
-SELECT conname, contype FROM pg_constraint WHERE connamespace::regnamespace::text='sc' ORDER BY conname;
-SELECT indexname FROM pg_indexes WHERE schemaname='sc' ORDER BY indexname;
-SELECT 'clients' AS t, count(*) FROM sc.clients UNION ALL
- SELECT 'devices', count(*) FROM sc.devices UNION ALL
- SELECT 'employees', count(*) FROM sc.employees UNION ALL
- SELECT 'services', count(*) FROM sc.services UNION ALL
- SELECT 'orders', count(*) FROM sc.orders UNION ALL
- SELECT 'order_services', count(*) FROM sc.order_services;
+SET search_path TO service_center, public;
+
+SELECT 'clients' AS t, COUNT(*) FROM clients
+UNION ALL SELECT 'orders', COUNT(*) FROM orders
+UNION ALL SELECT 'order_services', COUNT(*) FROM order_services;

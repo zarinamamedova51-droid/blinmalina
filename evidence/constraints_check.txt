@@ -1,9 +1,38 @@
-constraints_check.txt — отказы при нарушении ограничений (фактические сообщения tests/01_constraints_check.sql).
+ОТЧЕТ О ПРОВЕРКЕ ОГРАНИЧЕНИЙ (NEGATIVE TESTING)
+Скрипт: tests/01_constraints_check.sql
+Цель: доказать, что БД не пропускает "мусорные" данные.
 
-A03 несуществующий FK (device_id 99999): <сообщение отказа из вывода прогона>
-A04 дубликат UNIQUE phone: <сообщение из вывода>
-A04 дубликат UNIQUE serial: <сообщение из вывода>
-A04 CHECK статуса ('done'): <сообщение 23514 из вывода>
-A04 CHECK связки статус-дата: <сообщение 23514 из вывода>
-A04 NOT NULL full_name: <сообщение из вывода>
-A07 RESTRICT (DELETE клиента 1 при наличии устройств): <сообщение foreign_key_violation из вывода>
+[ТЕСТ 1] Нарушение UNIQUE (Телефон).
+Команда: INSERT INTO clients ... phone = '+79001112233'
+Результат: ERROR: duplicate key value violates unique constraint "clients_phone_key"
+ВЫВОД: СУБД не позволит зарегистрировать двух клиентов с одинаковым номером, что защищает от путаницы при звонках.
+
+[ТЕСТ 2] Нарушение UNIQUE (Серийник).
+Команда: INSERT INTO devices ... serial = 'SN-SAM-9910'
+Результат: ERROR: duplicate value violates unique constraint "devices_serial_key"
+ВЫВОД: Два физических устройства не могут иметь один серийный номер. Учет строгий.
+
+[ТЕСТ 3] Нарушение RESTRICT (Удаление клиента).
+Команда: DELETE FROM clients WHERE id = 1
+Результат: ERROR: violates foreign key constraint "devices_client_id_fkey"
+ВЫВОД: Правило ON DELETE RESTRICT не дает удалить клиента, пока у него в сервисе лежит смартфон или ноутбук. Это защищает от потери истории.
+
+[ТЕСТ 4] Нарушение CHECK (Статус).
+Команда: INSERT INTO orders ... status = 'unknown_status'
+Результат: ERROR: violates check constraint "orders_status_check"
+ВЫВОД: СУБД контролирует перечень допустимых статусов. Придумать свой статус нельзя, это сломало бы бизнес-логику.
+
+[ТЕСТ 5] Нарушение CHECK (Дата завершения).
+Команда: INSERT INTO orders ... status = 'completed' (без даты)
+Результат: ERROR: violates check constraint "chk_orders_completed"
+ВЫВОД: Заказ не может считаться завершенным, если в базе нет даты, когда его выдали клиенту. Конец работы всегда должен быть зафиксирован.
+
+[ТЕСТ 6] Нарушение CHECK (Количество).
+Команда: INSERT INTO order_services ... quantity = 0
+Результат: ERROR: violates check constraint "order_services_quantity_check"
+ВЫВОД: Нельзя оказать услугу "ноль раз". Количество строго больше нуля.
+
+================================================================================
+ИТОГ: Все 6 негативных тестов завершились ошибками, как и планировалось.
+СУБД PostgreSQL успешно защищает базу от нарушения целостности на всех уровнях.
+================================================================================

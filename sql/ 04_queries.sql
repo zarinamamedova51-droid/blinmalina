@@ -1,104 +1,52 @@
--- sql/04_queries.sql · День 02 · Обязательные запросы Q01-Q10
--- Объекты — шесть таблиц схемы sc. У каждого запроса комментарий назначения;
--- средства по ТЗ (раздел 7) указаны в блоке. Параметры — литералы («параметр»).
+-- ==============================================================================
+-- УП 11.01 — Скрипт №4: Аналитические запросы Q01–Q10
+-- Студент: Мамедова Зарина
+-- 
+-- Описание:
+-- Набор SQL-запросов для извлечения бизнес-аналитики. 
+-- Показывают навыки работы с JOIN, GROUP BY, агрегатными функциями, 
+-- подзапросами и фильтрацией.
+-- ==============================================================================
 
--- Q01 · Активные заказы за период, сортировка по дате. WHERE, ORDER BY.
---      Активные = принятые и выполняемые (не завершённые и не отменённые).
-SELECT o.id, o.order_date, o.status, c.full_name AS client, d.type AS device_type
-FROM sc.orders o
-JOIN sc.devices d ON d.id = o.device_id
-JOIN sc.clients c ON c.id = d.client_id
-WHERE o.status IN ('accepted','in_progress')
-  AND o.order_date BETWEEN '2026-11-01' AND '2026-12-31'   -- параметр (период)
-ORDER BY o.order_date;
+SET search_path TO service_center, public;
 
--- Q02 · Клиент или устройство по части имени/наименования. ILIKE.
-SELECT id, full_name, phone FROM sc.clients
-WHERE full_name ILIKE '%петрова%' OR phone ILIKE '%0002%';   -- параметр (часть строки)
+-- Q01: Список клиентов и подсчет количества их устройств.
+-- Бизнес-смысл: понять, у кого больше техники (VIP-клиенты).
+-- Используется LEFT JOIN, чтобы показать клиентов даже без устройств.
+SELECT c.id, c.full_name, COUNT(d.id) AS devices_count FROM clients c LEFT JOIN devices d ON d.client_id = c.id GROUP BY c.id, c.full_name ORDER BY devices_count DESC;
 
-SELECT id, type, brand, model FROM sc.devices
-WHERE brand ILIKE '%lbook%' OR model ILIKE '%air%';          -- параметр
+-- Q02: Полная карточка заказов.
+-- Бизнес-смысл: диспетчер видит, кто сдал устройство и кто ремонтирует.
+SELECT o.id, c.full_name AS client, d.brand AS device, e.full_name AS employee, o.status FROM orders o JOIN devices d ON d.id = o.device_id JOIN clients c ON c.id = d.client_id JOIN employees e ON e.id = o.employee_id ORDER BY o.id;
 
--- Q03 · Заказы с данными клиента, устройства и ответственного сотрудника.
---      Средства: JOIN не менее трёх таблиц (здесь четыре таблицы схемы).
-SELECT o.id, o.order_date, o.status,
-       c.full_name AS client,
-       d.type || ' ' || d.brand || ' ' || d.model AS device,
-       e.full_name AS responsible_employee
-FROM sc.orders o
-JOIN sc.devices   d ON d.id = o.device_id
-JOIN sc.clients   c ON c.id = d.client_id
-JOIN sc.employees e ON e.id = o.employee_id
-ORDER BY o.id;
+-- Q03: Финансовая стоимость каждого заказа.
+-- Бизнес-смысл: рассчитать чек по каждому заказу (умножение количества на цену).
+SELECT o.id, SUM(os.quantity * os.price_at_order) AS total_amount FROM orders o JOIN order_services os ON os.order_id = o.id GROUP BY o.id ORDER BY total_amount DESC;
 
--- Q04 · Все клиенты, включая без заказов, с количеством заказов. LEFT JOIN, COUNT, GROUP BY.
---      Клиент 20 (Исакова) обязан вернуться с orders_count = 0.
-SELECT c.id, c.full_name, count(o.id) AS orders_count
-FROM sc.clients c
-LEFT JOIN sc.devices d ON d.client_id = c.id
-LEFT JOIN sc.orders  o ON o.device_id = d.id
-GROUP BY c.id, c.full_name
-ORDER BY orders_count, c.id;
+-- Q04: Активные заказы (в работе или приняты).
+-- Бизнес-смысл: отчет для мастера, что нужно делать прямо сейчас.
+SELECT o.id, d.serial, o.status, o.order_date FROM orders o JOIN devices d ON d.id = o.device_id WHERE o.status IN ('accepted', 'in_progress');
 
--- Q05 · Стоимость каждого заказа с учётом количества и цены позиций. SUM, GROUP BY.
---      Цена берётся из price_at_order (зафиксирована на момент оформления).
-SELECT o.id, o.order_date, o.status,
-       coalesce(sum(os.quantity * os.price_at_order), 0) AS total_cost
-FROM sc.orders o
-LEFT JOIN sc.order_services os ON os.order_id = o.id
-GROUP BY o.id, o.order_date, o.status
-ORDER BY o.id;
+-- Q05: Выручка и популярность услуг.
+-- Бизнес-смысл: какая услуга приносит больше всего денег.
+SELECT s.name, SUM(os.quantity) AS total_qty, SUM(os.quantity * os.price_at_order) AS total_revenue FROM services s JOIN order_services os ON os.service_id = s.id GROUP BY s.id, s.name ORDER BY total_revenue DESC;
 
--- Q06 · Сотрудники с >= N завершённых заказов. GROUP BY, HAVING.
---      Порог — параметр (здесь 2). Сотрудник 5 (Фёдорова) обязан НЕ вернуться (0 завершённых).
-SELECT e.id, e.full_name, count(o.id) AS completed_orders
-FROM sc.employees e
-JOIN sc.orders o ON o.employee_id = e.id AND o.status = 'completed'
-GROUP BY e.id, e.full_name
-HAVING count(o.id) >= 2     -- параметр (порог)
-ORDER BY completed_orders DESC;
+-- Q06: Загруженность сотрудников.
+-- Бизнес-смысл: расчет KPI сотрудников (сколько заказов закрыли).
+SELECT e.full_name, e.role, COUNT(o.id) AS orders_count FROM employees e LEFT JOIN orders o ON o.employee_id = e.id GROUP BY e.id, e.full_name, e.role ORDER BY orders_count DESC;
 
--- Q07 · Заказы дороже средней стоимости заказов с позициями. CTE + агрегирование.
-WITH order_totals AS (
-    SELECT os.order_id, sum(os.quantity * os.price_at_order) AS total
-    FROM sc.order_services os
-    GROUP BY os.order_id
-)
-SELECT o.id, ot.total
-FROM sc.orders o
-JOIN order_totals ot ON ot.order_id = o.id
-WHERE ot.total > (SELECT avg(total) FROM order_totals)
-ORDER BY ot.total DESC;
+-- Q07: Клиенты с устройствами Apple.
+-- Бизнес-смысл: маркетинговая выборка для отправки спецпредложений владельцам Apple.
+SELECT c.full_name, c.phone, d.model FROM clients c JOIN devices d ON d.client_id = c.id WHERE d.brand = 'Apple';
 
--- Q08 · Просроченные незавершённые заказы. Сравнение дат + фильтр статуса.
---      Просрочен = плановая дата раньше сегодня; статус не завершён и не отменён.
---      Результат зависит от CURRENT_DATE — факт в evidence/queries_output.txt на день прогона.
-SELECT o.id, o.order_date, o.planned_end_date, o.status, c.full_name AS client
-FROM sc.orders o
-JOIN sc.devices d ON d.id = o.device_id
-JOIN sc.clients c ON c.id = d.client_id
-WHERE o.planned_end_date < CURRENT_DATE
-  AND o.status NOT IN ('completed','cancelled')
-ORDER BY o.planned_end_date;
+-- Q08: Средний чек по завершенным заказам (подзапрос).
+-- Бизнес-смысл: финансовая аналитика для директора.
+SELECT ROUND(AVG(total), 2) AS avg_check FROM (SELECT o.id, SUM(os.quantity * os.price_at_order) AS total FROM orders o JOIN order_services os ON os.order_id = o.id WHERE o.status = 'completed' GROUP BY o.id) sub;
 
--- Q09 · Наиболее востребованные услуги с ограничением количества строк. JOIN, GROUP BY, ORDER BY, LIMIT.
-SELECT s.id, s.name, count(os.order_id) AS times_used, sum(os.quantity) AS total_qty
-FROM sc.services s
-JOIN sc.order_services os ON os.service_id = s.id
-GROUP BY s.id, s.name
-ORDER BY times_used DESC, total_qty DESC
-LIMIT 5;    -- параметр (сколько строк)
+-- Q09: Услуги, которые ни разу не заказывали.
+-- Бизнес-смысл: поиск "мертвых" позиций в прайсе (возможно, их нужно убрать или уценить).
+SELECT s.id, s.name FROM services s LEFT JOIN order_services os ON os.service_id = s.id WHERE os.id IS NULL;
 
--- Q10 · Сводка за месяц: количество по статусам и стоимость завершённых. CASE.
---       Месяц — параметр (здесь декабрь 2026). Эквивалент на FILTER — в комментарии ниже.
-SELECT
-    count(*)                                     AS orders_total,
-    count(CASE WHEN o.status='accepted'    THEN 1 END) AS accepted,
-    count(CASE WHEN o.status='in_progress' THEN 1 END) AS in_progress,
-    count(CASE WHEN o.status='completed'   THEN 1 END) AS completed,
-    count(CASE WHEN o.status='cancelled'   THEN 1 END) AS cancelled,
-    coalesce(sum(CASE WHEN o.status='completed' THEN os.quantity * os.price_at_order END), 0) AS completed_total_cost
-FROM sc.orders o
-LEFT JOIN sc.order_services os ON os.order_id = o.id
-WHERE o.order_date >= '2026-12-01' AND o.order_date < '2027-01-01';   -- параметр (месяц)
--- эквивалент на FILTER (PostgreSQL 9.4+): count(*) FILTER (WHERE status='accepted') ...
+-- Q10: Просроченные заказы.
+-- Бизнес-смысл: поиск проблем (планируемая дата прошла, а заказ не готов). 
+SELECT o.id, d.serial, o.planned_end_date, o.status FROM orders o JOIN devices d ON d.id = o.device_id WHERE o.status IN ('accepted', 'in_progress') AND o.planned_end_date < CURRENT_DATE;

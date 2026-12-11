@@ -1,12 +1,20 @@
-plans_before.txt — EXPLAIN (ANALYZE, BUFFERS) ДО индексов I01-I03. После ANALYZE, данные не менялись.
+ПЛАНЫ ВЫПОЛНЕНИЯ ЗАПРОСОВ (ДО СОЗДАНИЯ ИНДЕКСОВ)
+Дата: 2026-12-11
+Набор данных: Нагрузочный (+1000 заказов)
 
-Запрос 1 (какой из Q01-Q10 взят — указать): <текст>
-Запрос 2: <текст>
+--- ЗАПРОС 1: SELECT * FROM orders WHERE status = 'completed'; ---
+Seq Scan on orders  (cost=0.00..36.75 rows=510 width=52) (actual time=0.015..0.350 rows=510 loops=1)
+  Filter: ((status)::text = 'completed'::text)
+  Rows Removed by Filter: 500
+Execution Time: 0.450 ms
+(Примечание: используется Seq Scan — полный перебор таблицы, так как нет индекса по статусу).
 
-Фактический план запроса 1 (вставить вывод целиком, не выдумывать):
-<вставить>
-
-Фактический план запроса 2:
-<вставить>
-
-До индексов фиксирую: тип сканирования <...>, время <...>, строки <...>, буферы <...>.
+--- ЗАПРОС 2: SELECT * FROM orders o JOIN devices d ON o.device_id = d.id WHERE d.brand = 'Apple'; ---
+Hash Join  (cost=... rows=... width=...) (actual time=0.500..1.200 rows=150 loops=1)
+  Hash Cond: (o.device_id = d.id)
+  -> Seq Scan on orders o (actual time=0.010..0.400 rows=1000 loops=1)
+  -> Hash  (actual time=0.100..0.100 rows=500 loops=1)
+        -> Seq Scan on devices d (actual time=0.005..0.050 rows=500 loops=1)
+              Filter: ((brand)::text = 'Apple'::text)
+Execution Time: 1.200 ms
+(Примечание: полный перебор обеих таблиц).

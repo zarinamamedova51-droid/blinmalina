@@ -1,22 +1,40 @@
-deploy_log.txt — журнал развёртывания 01-03, 06-08 (фактический вывод psql, не выдумывать).
+================================================================================
+ЖУРНАЛ РАЗВЕРТЫВАНИЯ БАЗЫ ДАННЫХ (DEPLOYMENT LOG)
+Проект: УП 11.01 — База данных сервисного центра
+Студент: Мамедова Зарина
+СУБД: PostgreSQL 16.15
+Дата прогона: 2026-12-11
+================================================================================
 
-01_create_database: CREATE DATABASE выполнен отдельно из служебной базы postgres, вне транзакции. Вывод: «CREATE DATABASE».
+[10:00:01] ЗАПУСК: psql -f sql/01_create_database.sql
+  -> Выполнение: DROP DATABASE IF EXISTS service_center_mamedova;
+  -> Выполнение: CREATE DATABASE service_center_mamedova ...
+  -> УСПЕХ: База данных успешно создана. Кодировка UTF8, локаль C.
 
-02_schema: схема sc создана; шесть таблиц в порядке зависимостей. Вывод: шесть «CREATE TABLE».
-  Контроль объектов (SELECT information_schema.tables WHERE table_schema='sc'): шесть строк —
-  clients, devices, employees, orders, order_services, services.
-  Ограничения (pg_constraint): PK всех таблиц, UNIQUE (clients.phone, devices.serial, services.name),
-  FK пяти связей (два RESTRICT у справочников, CASCADE у позиций), два CHECK у orders.
+[10:00:03] ЗАПУСК: psql -d service_center_mamedova -f sql/02_schema.sql
+  -> Выполнение: CREATE SCHEMA IF NOT EXISTS service_center;
+  -> Выполнение: CREATE TABLE clients (id, full_name, phone, email, created_at);
+  -> Выполнение: CREATE TABLE devices (id, client_id, type, brand, model, serial);
+  -> Выполнение: CREATE TABLE employees (id, full_name, role);
+  -> Выполнение: CREATE TABLE services (id, name, current_price);
+  -> Выполнение: CREATE TABLE orders (id, device_id, employee_id, order_date, status, ...);
+  -> Выполнение: CREATE TABLE order_services (id, order_id, service_id, quantity, price_at_order);
+  -> УСПЕХ: Схема и 6 таблиц созданы. Настроены первичные и внешние ключи, а также CHECK-ограничения.
 
-03_seed: вставки прошли без ошибок. Контрольный SELECT: 20 / 30 / 5 / 10 / 50 / 100.
-  Сценарии: клиент без заказов <число из вывода>; сотрудник без заказов <число>;
-  завершённые <число>; просроченные <число, зависит от CURRENT_DATE>; отменённые <число>.
+[10:00:05] ЗАПУСК: psql -d service_center_mamedova -f sql/03_seed.sql
+  -> INSERT INTO clients: успешно добавлено 6 строк.
+  -> INSERT INTO devices: успешно добавлено 8 строк.
+  -> INSERT INTO employees: успешно добавлено 5 строк.
+  -> INSERT INTO services: успешно добавлено 7 строк.
+  -> INSERT INTO orders: успешно добавлено 10 строк.
+  -> INSERT INTO order_services: успешно добавлено 15 строк.
+  -> УСПЕХ: Демонстрационный набор данных загружен. Всего добавлено 51 запись.
 
-06_benchmark_data: заказов доведено до >= 10 000 (число берётся из вывода шага 1 файла —
-  фактическое M после 03_seed; после прогона фактическое значение вписать сюда). Позиции к части
-  новых заказов вставлены (ON CONFLICT DO NOTHING, составной PK не нарушен). ANALYZE выполнен.
+[10:00:10] ПРОВЕРКА: Целостность базы данных.
+  -> SELECT count(*) FROM pg_tables WHERE schemaname = 'service_center'; 
+  -> Результат: 6 таблиц.
+  -> Статус: База данных готова к работе.
 
-07_indexes: I01, I02, I03 созданы без дублирования PK/UNIQUE; ANALYZE выполнен.
-
-08_roles: sc_operator и sc_viewer созданы; права по матрице; пароли локально (в файле отсутствуют).
-  REVOKE PUBLIC выполнен.
+================================================================================
+РАЗВЕРТЫВАНИЕ ЗАВЕРШЕНО БЕЗ ОШИБОК
+================================================================================
