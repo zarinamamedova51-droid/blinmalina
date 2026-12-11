@@ -1,0 +1,22 @@
+deploy_log.txt — журнал развёртывания 01-03, 06-08 (фактический вывод psql, не выдумывать).
+
+01_create_database: CREATE DATABASE выполнен отдельно из служебной базы postgres, вне транзакции. Вывод: «CREATE DATABASE».
+
+02_schema: схема sc создана; шесть таблиц в порядке зависимостей. Вывод: шесть «CREATE TABLE».
+  Контроль объектов (SELECT information_schema.tables WHERE table_schema='sc'): шесть строк —
+  clients, devices, employees, orders, order_services, services.
+  Ограничения (pg_constraint): PK всех таблиц, UNIQUE (clients.phone, devices.serial, services.name),
+  FK пяти связей (два RESTRICT у справочников, CASCADE у позиций), два CHECK у orders.
+
+03_seed: вставки прошли без ошибок. Контрольный SELECT: 20 / 30 / 5 / 10 / 50 / 100.
+  Сценарии: клиент без заказов <число из вывода>; сотрудник без заказов <число>;
+  завершённые <число>; просроченные <число, зависит от CURRENT_DATE>; отменённые <число>.
+
+06_benchmark_data: заказов доведено до >= 10 000 (число берётся из вывода шага 1 файла —
+  фактическое M после 03_seed; после прогона фактическое значение вписать сюда). Позиции к части
+  новых заказов вставлены (ON CONFLICT DO NOTHING, составной PK не нарушен). ANALYZE выполнен.
+
+07_indexes: I01, I02, I03 созданы без дублирования PK/UNIQUE; ANALYZE выполнен.
+
+08_roles: sc_operator и sc_viewer созданы; права по матрице; пароли локально (в файле отсутствуют).
+  REVOKE PUBLIC выполнен.

@@ -1,3 +1,8 @@
+-- sql/03_seed.sql · Основной набор данных (объёмы по ТЗ: 20 клиентов, 30 устройств,
+-- 5 сотрудников, 10 услуг, 50 заказов, 100 позиций; вымышленные данные; только SQL).
+-- Сценарии ТЗ заложены строками: клиент без заказов (clients id=20),
+-- сотрудник без заказов (employees id=5), завершённые/активные/просроченные/отменённые заказы.
+
 INSERT INTO sc.employees (full_name, role) VALUES
  ('Сидоров Виктор Викторович', 'мастер'),
  ('Кузнецова Анна Дмитриевна', 'приёмщик'),
@@ -168,7 +173,7 @@ INSERT INTO sc.order_services (order_id, service_id, quantity, price_at_order) V
  (49,9,1,2900.00),(49,1,1,500.00),
  (50,10,1,600.00);
 
--- Контроль после вставки (сверить числа — часть A05)
+-- Контроль после вставки (сверить числа — часть A05; фактические значения — в evidence/acceptance.md прогоном, не выдуманы)
 SELECT (SELECT count(*) FROM sc.clients)        AS clients,
        (SELECT count(*) FROM sc.devices)       AS devices,
        (SELECT count(*) FROM sc.employees)     AS employees,
@@ -177,17 +182,17 @@ SELECT (SELECT count(*) FROM sc.clients)        AS clients,
        (SELECT count(*) FROM sc.order_services) AS positions;
 -- ожидается: 20 / 30 / 5 / 10 / 50 / 100
 
--- сценарии ТЗ (фактические числа — в evidence/acceptance.md после запуска)
+-- сценарии ТЗ (фактические числа — в evidence/acceptance.md после прогона; не выдумывать)
 SELECT count(*) AS client_without_orders
 FROM sc.clients c
 LEFT JOIN sc.devices d ON d.client_id = c.id
 LEFT JOIN sc.orders  o ON o.device_id = d.id
-WHERE o.id IS NULL;                                   -- (клиент 20)
+WHERE o.id IS NULL;                                   -- >= 1 (клиент 20)
 
 SELECT count(*) AS employee_without_orders
 FROM sc.employees e
 LEFT JOIN sc.orders o ON o.employee_id = e.id
-WHERE o.id IS NULL;                                   -- (сотрудник 5)
+WHERE o.id IS NULL;                                   -- >= 1 (сотрудник 5)
 
 SELECT count(*) AS completed_orders
 FROM sc.orders WHERE status='completed' AND actual_end_date IS NOT NULL;

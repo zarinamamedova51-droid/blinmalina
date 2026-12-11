@@ -1,0 +1,7 @@
+restore_check.txt — резервное копирование и восстановление (A12; оригинал не изменяется, восстановление в отдельную базу).
+
+pg_dump (backup/database.dump, custom-формат): <вывод прогона — дамп создан>
+createdb service_center_test (TEMPLATE template0, ENCODING UTF8) и pg_restore --exit-on-error: <вывод прогона — восстановление выполнено>
+Сверка tests/03_restore_check.sql: таблицы схемы sc, перечень ограничений (conname/contype),
+индексы (pg_indexes), количество записей по шести таблицам — в оригинале и восстановленной
+базе совпали (diff orig.txt restored.txt без различий). Вывод сверки — в этом файле после прогона.

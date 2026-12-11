@@ -1,19 +1,29 @@
-CREATE ROLE sc_operator WITH LOGIN;   -- оператор
-CREATE ROLE sc_viewer   WITH LOGIN;   -- наблюдатель
--- Владелец объектов — текущая учётная запись учащегося (не роль приложения).
+-- sql/07_indexes.sql · День 03 · Дополнительные индексы I01-I03 (не дублируют PK и UNIQUE)
+-- Назначение каждого, его поля и связанный запрос указаны в комментарии.
+-- Перед созданием: убедиться в отсутствии дубликатов индексов PK/UNIQUE (проверка по pg_indexes).
+-- После создания: ANALYZE (обновить статистику перед планами «после»).
 
-GRANT CONNECT ON DATABASE service_center TO sc_operator;
-GRANT USAGE ON SCHEMA sc TO sc_operator;
-GRANT SELECT ON ALL TABLES IN SCHEMA sc TO sc_operator;
-GRANT INSERT, UPDATE ON sc.orders, sc.order_services TO sc_operator;
-GRANT USAGE ON SEQUENCE sc.orders_id_seq, sc.order_services_order_id_seq TO sc_operator;
+-- I01 · Внешний ключ, используемый при соединении заказов и позиций (связь orders <-> order_services).
+--      Поле: order_services(order_id). Назначение: ускорение соединений и выборок заказов
+--      с их позициями и подсчёта сумм позиций. Связанные запросы: Q05, Q07, Q10, план №2.
+CREATE INDEX idx_order_services_order_id ON sc.order_services (order_id);
 
-GRANT CONNECT ON DATABASE service_center TO sc_viewer;
-GRANT USAGE ON SCHEMA sc TO sc_viewer;
-GRANT SELECT ON ALL TABLES IN SCHEMA sc TO sc_viewer;
+-- I02 · Часто используемое селективное условие поиска по дате.
+--      Поле: orders(order_date). Назначение: выборки заказов за период (по дате приёма).
+--      Связанные запросы: Q10 (сводка за месяц), план №2.
+CREATE INDEX idx_orders_order_date ON sc.orders (order_date);
 
-REVOKE ALL ON DATABASE service_center FROM PUBLIC;
-REVOKE ALL ON SCHEMA sc FROM PUBLIC;
--- Ни оператор, ни наблюдатель не владеют объектами, не SUPERUSER/CREATEDB/CREATEROLE,
--- не наследуют повышенных прав (проверка отдельными подключениями — A10/A11).
--- Пароль: назначается локально учащимся вне публикуемых файлов (здесь — только комментарий).
+-- I03 · Составной индекс минимум по двум полям, соответствующий конкретному запросу
+--      с фильтрацией и сортировкой. Поля: orders(status, order_date).
+--      Назначение: активные заказы за период с сортировкой по дате (фильтр по статусу + дата).
+--      Связанные запросы: Q01 (план №1), Q08 (просроченные — фильтр по статусу, сортировка по дате).
+CREATE INDEX idx_orders_status_order_date ON sc.orders (status, order_date);
+
+-- Дубликатов индексов первичных ключей и UNIQUE-ограничений не создаётся:
+-- PK(id) у справочников/orders и PK(order_id, service_id) у позиций — сами ограничения,
+-- idx_* их не повторяют; UNIQUE (phone/serial/name) — отдельные ограничения, не индексы idx_*.
+
+ANALYZE sc.orders;
+ANALYZE sc.order_services;
+-- после ANALYZE — те же два запроса из tests/explain_queries.sql с теми же условиями
+-- и неизменными данными: вывод > evidence/plans_after.txt (фактические планы — только из прогона, не выдумывать)

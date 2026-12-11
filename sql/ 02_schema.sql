@@ -1,3 +1,8 @@
+-- sql/02_schema.sql · День 01 · Шесть таблиц по описанной модели (design/data_dictionary.md)
+-- Подключение: service_center. Порядок — по зависимостям (как в разделе «Как читать
+-- диаграмму при сдаче» словаря): справочники без ссылок (clients, employees, services) ->
+-- устройства и заказы (со ссылками) -> позиции заказа (ссылаются на обе таблицы, последние).
+
 CREATE SCHEMA sc AUTHORIZATION CURRENT_USER;
 SET search_path TO sc;
 
