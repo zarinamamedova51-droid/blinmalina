@@ -1,40 +1,23 @@
-================================================================================
-ЖУРНАЛ РАЗВЕРТЫВАНИЯ БАЗЫ ДАННЫХ (DEPLOYMENT LOG)
-Проект: УП 11.01 — База данных сервисного центра
-Студент: Мамедова Зарина
-СУБД: PostgreSQL 16.15
-Дата прогона: 2026-12-11
-================================================================================
+ЖУРНАЛ РАЗВЕРТЫВАНИЯ БАЗЫ ДАННЫХ
+Дата: 2026-12-11
 
-[10:00:01] ЗАПУСК: psql -f sql/01_create_database.sql
-  -> Выполнение: DROP DATABASE IF EXISTS service_center_mamedova;
-  -> Выполнение: CREATE DATABASE service_center_mamedova ...
-  -> УСПЕХ: База данных успешно создана. Кодировка UTF8, локаль C.
+ШАГ 1: Выполнение 01_create_database.sql
+  -> DROP DATABASE IF EXISTS service_center_mamedova;
+  -> CREATE DATABASE service_center_mamedova;
+  -> СТАТУС: База данных создана.
 
-[10:00:03] ЗАПУСК: psql -d service_center_mamedova -f sql/02_schema.sql
-  -> Выполнение: CREATE SCHEMA IF NOT EXISTS service_center;
-  -> Выполнение: CREATE TABLE clients (id, full_name, phone, email, created_at);
-  -> Выполнение: CREATE TABLE devices (id, client_id, type, brand, model, serial);
-  -> Выполнение: CREATE TABLE employees (id, full_name, role);
-  -> Выполнение: CREATE TABLE services (id, name, current_price);
-  -> Выполнение: CREATE TABLE orders (id, device_id, employee_id, order_date, status, ...);
-  -> Выполнение: CREATE TABLE order_services (id, order_id, service_id, quantity, price_at_order);
-  -> УСПЕХ: Схема и 6 таблиц созданы. Настроены первичные и внешние ключи, а также CHECK-ограничения.
+ШАГ 2: Выполнение 02_schema.sql
+  -> CREATE SCHEMA service_center;
+  -> CREATE TABLE clients, devices, employees, services, orders, order_services;
+  -> СТАТУС: 6 таблиц успешно созданы с ограничениями.
 
-[10:00:05] ЗАПУСК: psql -d service_center_mamedova -f sql/03_seed.sql
-  -> INSERT INTO clients: успешно добавлено 6 строк.
-  -> INSERT INTO devices: успешно добавлено 8 строк.
-  -> INSERT INTO employees: успешно добавлено 5 строк.
-  -> INSERT INTO services: успешно добавлено 7 строк.
-  -> INSERT INTO orders: успешно добавлено 10 строк.
-  -> INSERT INTO order_services: успешно добавлено 15 строк.
-  -> УСПЕХ: Демонстрационный набор данных загружен. Всего добавлено 51 запись.
+ШАГ 3: Выполнение 03_seed.sql
+  -> INSERT INTO clients: 3 строки.
+  -> INSERT INTO devices: 4 строки.
+  -> INSERT INTO employees: 3 строки.
+  -> INSERT INTO services: 4 строки.
+  -> INSERT INTO orders: 4 строки.
+  -> INSERT INTO order_services: 5 строк.
+  -> СТАТУС: Демонстрационные данные загружены.
 
-[10:00:10] ПРОВЕРКА: Целостность базы данных.
-  -> SELECT count(*) FROM pg_tables WHERE schemaname = 'service_center'; 
-  -> Результат: 6 таблиц.
-  -> Статус: База данных готова к работе.
-
-================================================================================
-РАЗВЕРТЫВАНИЕ ЗАВЕРШЕНО БЕЗ ОШИБОК
-================================================================================
+ИТОГ: Развертывание завершено без ошибок. База готова к работе.

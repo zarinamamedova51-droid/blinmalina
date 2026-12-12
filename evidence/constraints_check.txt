@@ -1,38 +1,34 @@
 ОТЧЕТ О ПРОВЕРКЕ ОГРАНИЧЕНИЙ (NEGATIVE TESTING)
-Скрипт: tests/01_constraints_check.sql
-Цель: доказать, что БД не пропускает "мусорные" данные.
+Цель: доказать, что СУБД блокирует некорректные данные.
 
-[ТЕСТ 1] Нарушение UNIQUE (Телефон).
-Команда: INSERT INTO clients ... phone = '+79001112233'
+[ТЕСТ 1] Дубль телефона клиента (UNIQUE).
+Команда: INSERT INTO clients (full_name, phone) VALUES ('Тест', '+79001112233');
 Результат: ERROR: duplicate key value violates unique constraint "clients_phone_key"
-ВЫВОД: СУБД не позволит зарегистрировать двух клиентов с одинаковым номером, что защищает от путаницы при звонках.
+ВЫВОД: Защита от дубликатов работает.
 
-[ТЕСТ 2] Нарушение UNIQUE (Серийник).
-Команда: INSERT INTO devices ... serial = 'SN-SAM-9910'
-Результат: ERROR: duplicate value violates unique constraint "devices_serial_key"
-ВЫВОД: Два физических устройства не могут иметь один серийный номер. Учет строгий.
+[ТЕСТ 2] Дубль серийного номера устройства (UNIQUE).
+Команда: INSERT INTO devices (client_id, type, serial) VALUES (1, 'Тест', 'SN-SAM-9910');
+Результат: ERROR: duplicate key value violates unique constraint "devices_serial_key"
+ВЫВОД: Защита серийных номеров работает.
 
-[ТЕСТ 3] Нарушение RESTRICT (Удаление клиента).
-Команда: DELETE FROM clients WHERE id = 1
+[ТЕСТ 3] Удаление клиента с устройствами (RESTRICT).
+Команда: DELETE FROM clients WHERE id = 1;
 Результат: ERROR: violates foreign key constraint "devices_client_id_fkey"
-ВЫВОД: Правило ON DELETE RESTRICT не дает удалить клиента, пока у него в сервисе лежит смартфон или ноутбук. Это защищает от потери истории.
+ВЫВОД: Запрет на удаление клиентов с активной техникой работает.
 
-[ТЕСТ 4] Нарушение CHECK (Статус).
-Команда: INSERT INTO orders ... status = 'unknown_status'
+[ТЕСТ 4] Неверный статус заказа (CHECK ENUM).
+Команда: INSERT INTO orders (..., status) VALUES (..., 'unknown_status');
 Результат: ERROR: violates check constraint "orders_status_check"
-ВЫВОД: СУБД контролирует перечень допустимых статусов. Придумать свой статус нельзя, это сломало бы бизнес-логику.
+ВЫВОД: СУБД не пропускает статусы вне разрешенного списка.
 
-[ТЕСТ 5] Нарушение CHECK (Дата завершения).
-Команда: INSERT INTO orders ... status = 'completed' (без даты)
+[ТЕСТ 5] Завершение заказа без даты (CHECK).
+Команда: INSERT INTO orders (..., status) VALUES (..., 'completed');
 Результат: ERROR: violates check constraint "chk_orders_completed"
-ВЫВОД: Заказ не может считаться завершенным, если в базе нет даты, когда его выдали клиенту. Конец работы всегда должен быть зафиксирован.
+ВЫВОД: Нельзя закрыть заказ, не указав дату фактического завершения.
 
-[ТЕСТ 6] Нарушение CHECK (Количество).
-Команда: INSERT INTO order_services ... quantity = 0
+[ТЕСТ 6] Нулевое количество услуг (CHECK).
+Команда: INSERT INTO order_services (..., quantity) VALUES (..., 0);
 Результат: ERROR: violates check constraint "order_services_quantity_check"
-ВЫВОД: Нельзя оказать услугу "ноль раз". Количество строго больше нуля.
+ВЫВОД: Количество услуг строго больше нуля.
 
-================================================================================
-ИТОГ: Все 6 негативных тестов завершились ошибками, как и планировалось.
-СУБД PostgreSQL успешно защищает базу от нарушения целостности на всех уровнях.
-================================================================================
+ИТОГ: Все 6 негативных тестов вернули ошибку. База данных надежно защищена.
