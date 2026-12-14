@@ -1,23 +1,7 @@
--- ==============================================================================
--- УП 11.01 — Скрипт №7: Оптимизация (Индексы)
--- Студент: Мамедова Зарина
--- 
--- Описание:
--- Создание индексов для ускорения поиска по часто используемым полям.
--- В PostgreSQL индексы по внешним ключам не создаются автоматически, 
--- поэтому мы добавляем их вручную.
--- ==============================================================================
+-- УП 11.01 — Индексы
 
 SET search_path TO service_center, public;
 
--- Индекс для поиска по статусу (например, все заказы в работе)
-CREATE INDEX idx_orders_status ON orders(status);
-
--- Индекс для поиска по датам
-CREATE INDEX idx_orders_order_date ON orders(order_date);
-
--- Индекс для быстрого JOIN заказов и позиций
 CREATE INDEX idx_order_services_order_id ON order_services(order_id);
-
--- Индекс для поиска устройств клиента
-CREATE INDEX idx_devices_client_id ON devices(client_id);
+CREATE INDEX idx_orders_order_date ON orders(order_date);
+CREATE INDEX idx_orders_status_date ON orders(status, order_date);
