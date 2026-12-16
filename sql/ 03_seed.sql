@@ -40,7 +40,7 @@ INSERT INTO services (name, current_price) VALUES
 
 INSERT INTO orders (device_id, employee_id, order_date, planned_end_date, actual_end_date, status)
 SELECT (i % 30) + 1,
-       (i % 5) + 1,
+       (i % 4) + 1,
        DATE '2026-01-01' + (i % 60),
        DATE '2026-01-01' + (i % 60) + 7,
        CASE WHEN i % 4 = 0 THEN DATE '2026-01-01' + (i % 60) + 3 ELSE NULL END,
@@ -51,7 +51,10 @@ SELECT (i % 30) + 1,
 FROM generate_series(1, 50) i;
 
 INSERT INTO order_services (order_id, service_id, quantity, price_at_order)
-SELECT o.id, (o.id % 10) + 1, 1, s.current_price
+SELECT o.id,
+       (o.id % 10) + 1,
+       1,
+       s.current_price
 FROM orders o
 JOIN services s ON s.id = (o.id % 10) + 1
 CROSS JOIN generate_series(1, 2);

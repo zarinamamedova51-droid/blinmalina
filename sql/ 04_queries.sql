@@ -5,7 +5,7 @@ SET search_path TO service_center, public;
 -- Q01: поиск клиента по части имени
 SELECT id, full_name, phone
 FROM clients
-WHERE full_name ILIKE '%Иван%';
+WHERE full_name ILIKE '%Клиент 1%';
 
 -- Q02: поиск устройства по части модели или серийного номера
 SELECT id, brand, model, serial
@@ -17,7 +17,7 @@ SELECT id, name, current_price
 FROM services
 WHERE current_price > (SELECT AVG(current_price) FROM services);
 
--- Q04: сотрудники с заданным числом завершённых заказов (например, >= 2)
+-- Q04: сотрудники с заданным числом завершённых заказов (>= 2)
 SELECT e.id, e.full_name, COUNT(o.id) AS completed_cnt
 FROM employees e
 LEFT JOIN orders o
@@ -41,7 +41,7 @@ HAVING SUM(os.quantity * os.price_at_order) > (
     ) sub
 );
 
--- Q06: месячная сводка по статусам и стоимости завершённых заказов
+-- Q06: месячная сводка по статусам и стоимости завершённых
 SELECT status,
        COUNT(*) AS orders_cnt,
        COALESCE(SUM(CASE WHEN status = 'completed' THEN total END), 0) AS completed_sum
